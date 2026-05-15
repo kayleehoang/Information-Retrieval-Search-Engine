@@ -19,6 +19,14 @@ class Indexer:
     def process_file(self, file_path):  # handles one file
     
     def tokenize(self, text):   # returns token list with applied stemming
+        words = re.findall(r"[a-zA-Z0-9]+", text.lower())
+
+        stemmed_tokens = []
+
+        for w in words:
+            stemmed_tokens.append(self.stemmer.stem(w))
+        
+        return stemmed_tokens
 
     def dump_index(self):   # dumps inverted index to disk and save output JSON file
 
