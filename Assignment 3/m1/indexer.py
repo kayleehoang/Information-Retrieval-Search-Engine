@@ -14,13 +14,58 @@ class Indexer:
         self.stemmer = PorterStemmer()
         self.inverted_index = defaultdict(dict)
         self.doc_id_map = {}                     # maps doc_id to URL
-        self.doc_count = 0
+        self.doc_id = 0
 
     def start(self):    # walks through dataset folder and processes each file
 
     def process_file(self, file_path):  # handles one file
+        with open(file_path, "r", encoding='utf-8') as f:
+            try:
+                file = json.load(f)
+            except:
+                return
 
-    def extract_text(self, html_content):   # extracts text from HTML content
+            url = file["url"]
+            self.doc_id += 1
+
+            self.doc_id_map[self.doc_id] = url   # save id to url
+    
+            text, important_words = self._extract_text(file["content"])
+        
+            tokens = self.tokenize(text)    # get stemmed tokens from file
+
+            tf = self._get_tf(tokens)        # dict of term frequencies
+
+            for token, freq in tf.items():
+                self.inverted_index[token][self.doc_id] = freq
+
+    
+    def tokenize(self, text):   # returns token list with applied stemming
+        words = re.findall(r"[a-zA-Z0-9]+", text.lower())
+
+        stemmed_tokens = []
+
+        for w in words:
+            stemmed_tokens.append(self.stemmer.stem(w))
+        
+        return stemmed_tokens
+
+    def dump_index(self):   # dumps inverted index to disk and save output JSON file
+
+    def dump_doc_id(self):  # dumps docIDs and their respective urls
+
+    def _get_tf(self, tokens):  # returns dict of token term frequencies
+        tf = {}
+
+        for t in tokens:
+            if t in tf:
+                tf[t] += 1
+            else:
+                tf[t] = 1
+        
+        return tf
+
+    def _extract_text(self, html_content):   # extracts text from HTML content
         soup = BeautifulSoup(html_content, "html.parser")
 
         # removes noise elements
@@ -37,19 +82,3 @@ class Indexer:
         
         text = soup.get_text(" ", strip=True)
         return text, important_words
-
-    
-    def tokenize(self, text):   # returns token list with applied stemming
-        words = re.findall(r"[a-zA-Z0-9]+", text.lower())
-
-        stemmed_tokens = []
-
-        for w in words:
-            stemmed_tokens.append(self.stemmer.stem(w))
-        
-        return stemmed_tokens
-
-    def update_index(self, tokens, doc_id):   # updates inverted index with tokens from a document
-
-    def dump_index(self):   # dumps inverted index to disk and save output JSON file
-
