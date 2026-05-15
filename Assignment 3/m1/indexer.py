@@ -37,9 +37,11 @@ class Indexer:
             tf = self._get_tf(tokens)        # dict of term frequencies
 
             for token, freq in tf.items():
-                self.inverted_index[token][self.doc_id] = freq
+                self.inverted_index[token][self.doc_id] = {
+                    "tf": freq,
+                    "important": token in important_words
+                }
 
-    
     def tokenize(self, text):   # returns token list with applied stemming
         words = re.findall(r"[a-zA-Z0-9]+", text.lower())
 
