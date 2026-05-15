@@ -13,7 +13,7 @@ class Indexer:
 
         self.stemmer = PorterStemmer()
         self.inverted_index = defaultdict(dict)
-        self.doc_id_map = {}                     # maps doc_id to file path 
+        self.doc_id_map = {}                     # maps doc_id to URL
         self.doc_count = 0
 
     def start(self):    # walks through dataset folder and processes each file
@@ -21,6 +21,23 @@ class Indexer:
     def process_file(self, file_path):  # handles one file
 
     def extract_text(self, html_content):   # extracts text from HTML content
+        soup = BeautifulSoup(html_content, "html.parser")
+
+        # removes noise elements
+        for tag in soup(["script", "style"]):
+            tag.decompose()
+
+        # extracts important words in titles 
+        important_words = set()
+
+        for tag in soup.find_all(["title", "h1", "h2", "h3", "b", "strong"]):
+            tag_text = tag.get_text(" ", strip=True)
+            for word in self.tokenize(tag_text):
+                important_words.add(word)
+        
+        text = soup.get_text(" ", strip=True)
+        return text, important_words
+
     
     def tokenize(self, text):   # returns token list with applied stemming
         words = re.findall(r"[a-zA-Z0-9]+", text.lower())
