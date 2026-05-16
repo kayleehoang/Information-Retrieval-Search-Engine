@@ -7,9 +7,10 @@ import os           # use to traverse directories and find files
 import json         # use to save index files and opening files
 
 class Indexer:
-    def __init__(self, dataset_path, index_file):
+    def __init__(self, dataset_path, index_file, doc_id_map_file):
         self.dataset_path = dataset_path        # path to dataset folder 
         self.index_file = index_file            # output index file
+        self.doc_id_map_file = doc_id_map_file
 
         self.stemmer = PorterStemmer()
         self.inverted_index = defaultdict(dict)
@@ -17,8 +18,8 @@ class Indexer:
         self.doc_id = 0
 
     def start(self):    # walks through dataset folder and processes each file
-        for root, directory, domain_file in os.walk(self.dataset_path):   # developer/DEV/domain_file
-            for file in domain_file:
+        for root, dirs, files in os.walk(self.dataset_path):   # developer/DEV/domain_file
+            for file in files:
                 file_path = os.path.join(root, file)
                 self.process_file(file_path)
             
@@ -60,11 +61,11 @@ class Indexer:
 
     def dump(self):   
         # dumps inverted index to disk and save output JSON file
-        with open("inverted_index.json", "w") as f:
+        with open(self.index_file, "w") as f:
             json.dump(self.inverted_index, f, indent=2)
 
         # dumps docIDs and their respective urls
-        with open("doc_id_map.json", "w") as f:
+        with open(self.doc_id_map_file, "w") as f:
             json.dump(self.doc_id_map, f, indent=2)
 
     def _get_tf(self, tokens):  # returns dict of token term frequencies
@@ -95,3 +96,11 @@ class Indexer:
         
         text = soup.get_text(" ", strip=True)
         return text, important_words
+
+if __name__ == "__main__":
+    dataset_path = "developer/DEV"
+    index_file = "inverted_index.json"
+    doc_id_map_file = "doc_id_map.json"
+
+    indexer = Indexer(dataset_path, index_file, doc_id_map_file)
+    indexer.start()
