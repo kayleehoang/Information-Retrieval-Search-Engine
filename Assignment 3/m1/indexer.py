@@ -139,7 +139,7 @@ class Indexer:
         return tf
 
     def _extract_text(self, html_content):   # extracts text from HTML content
-        soup = BeautifulSoup(html_content, "html.parser")
+        soup = BeautifulSoup(html_content, "lxml")
 
         # removes noise elements
         for tag in soup(["script", "style"]):
