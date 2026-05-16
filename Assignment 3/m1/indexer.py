@@ -17,6 +17,14 @@ class Indexer:
         self.doc_id = 0
 
     def start(self):    # walks through dataset folder and processes each file
+        for root, dir, domain_file in os.walk(dataset_path):   # developer/DEV/domain_file
+            for file in domain_file:
+                file_path = os.path.join(root, file)
+                self.process_file(file_path)
+            
+        self.dump_doc_id()
+        self.dump_index()
+
 
     def process_file(self, file_path):  # handles one file
         with open(file_path, "r", encoding='utf-8') as f:
