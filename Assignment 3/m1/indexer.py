@@ -17,6 +17,11 @@ class Indexer:
         self.doc_id_map = {}                     # maps doc_id to URL
         self.doc_id = 0
 
+        self.partial_index = defaultdict(dict)
+        self.dump_size = 10000 # dumps 10k documents every time
+        self.processed_docs = 0
+        self.part_num = 0
+
     def start(self):    # walks through dataset folder and processes each file
         for root, dirs, files in os.walk(self.dataset_path):   # developer/DEV/domain_file
             for file in files:
@@ -46,6 +51,12 @@ class Indexer:
                     "tf": freq,
                     "important": token in important_words
                 }
+            
+            self.processed_docs += 1
+
+            if self.processed_docs % self.dump_size == 0:
+                self._dump_partial_index()
+                self.partial_index.clear()
 
     def _tokenize(self, text):   # returns token list with applied stemming
         words = re.findall(r"[a-zA-Z0-9]+", text.lower())
