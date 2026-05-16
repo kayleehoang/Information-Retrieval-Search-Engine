@@ -37,32 +37,32 @@ class Indexer:
             json.dump(self.doc_id_map, f, indent=2)
 
     def _process_file(self, file_path):  # handles one file
-        with open(file_path, "r", encoding='utf-8') as f:
-            try:
+        try:
+            with open(file_path, "r", encoding='utf-8', errors='ignore') as f:
                 file = json.load(f)
-            except Exception:
-                return
-
             url = file["url"]
-            self.doc_id += 1
+            content = file["content"]
+        except Exception:
+            return
 
-            self.doc_id_map[self.doc_id] = url   # save id to url
-    
-            stemmed_tokens, important_words = self._extract_text(file["content"])
-    
-            tf = self._get_tf(stemmed_tokens)        # dict of term frequencies
+        self.doc_id += 1
+        self.doc_id_map[self.doc_id] = url
 
-            for token, freq in tf.items():
-                self.partial_index[token][self.doc_id] = {
-                    "tf": freq,
-                    "important": token in important_words
-                }
-            
-            self.processed_docs += 1
+        stemmed_tokens, important_words = self._extract_text(content)
 
-            if self.processed_docs % self.dump_size == 0:
-                self._dump_partial_index()
-                self.partial_index.clear()
+        tf = self._get_tf(stemmed_tokens)
+
+        for token, freq in tf.items():
+            self.partial_index[token][self.doc_id] = {
+                "tf": freq,
+                "important": token in important_words
+            }
+
+        self.processed_docs += 1
+
+        if self.processed_docs % self.dump_size == 0:
+            self._dump_partial_index()
+            self.partial_index.clear()
 
     def _tokenize(self, text):   # returns token list with applied stemming
         words = re.findall(r"[a-zA-Z0-9]+", text.lower())
@@ -82,8 +82,43 @@ class Indexer:
         
         self.part_num += 1
     
-    def _merge_indexes(self):  # merges partial indexes into final index
-        self
+    def _merge_indexes(self): 
+        # find partial index files in current directory
+        part_files = []
+        for filename in os.listdir('.'):
+            if not filename.startswith('partial_index_part'):
+                continue
+
+            if not filename.endswith('.json'):
+                continue
+
+            part_files.append(filename)
+
+        part_files.sort()
+
+        for filename in part_files:
+            with open(filename, 'r', encoding='utf-8') as f:
+                part = json.load(f)
+
+            for term, postings in part.items():
+                # ensure term entry exists
+                if term not in self.inverted_index:
+                    self.inverted_index[term] = {}
+
+                # convert doc_id back to int
+                for doc_id_str, meta in postings.items():
+                    doc_id = int(doc_id_str)
+                    self.inverted_index[term][doc_id] = meta
+
+        # remove partial files after merge
+        for filename in part_files:
+            try:
+                os.remove(filename)
+            except OSError:
+                pass
+ 
+        # write final inverted index and doc_id map
+        self._dump_info()
 
     def _dump_info(self):   
         # dumps inverted index to disk and save output JSON file
