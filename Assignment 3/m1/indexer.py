@@ -21,15 +21,15 @@ class Indexer:
         for root, dirs, files in os.walk(self.dataset_path):   # developer/DEV/domain_file
             for file in files:
                 file_path = os.path.join(root, file)
-                self.process_file(file_path)
+                self._process_file(file_path)
             
-        self.dump()
+        self._dump_info()
 
-    def process_file(self, file_path):  # handles one file
+    def _process_file(self, file_path):  # handles one file
         with open(file_path, "r", encoding='utf-8') as f:
             try:
                 file = json.load(f)
-            except:
+            except Exception:
                 return
 
             url = file["url"]
@@ -37,11 +37,9 @@ class Indexer:
 
             self.doc_id_map[self.doc_id] = url   # save id to url
     
-            text, important_words = self._extract_text(file["content"])
-        
-            tokens = self.tokenize(text)    # get stemmed tokens from file
-
-            tf = self._get_tf(tokens)        # dict of term frequencies
+            stemmed_tokens, important_words = self._extract_text(file["content"])
+    
+            tf = self._get_tf(stemmed_tokens)        # dict of term frequencies
 
             for token, freq in tf.items():
                 self.inverted_index[token][self.doc_id] = {
@@ -49,7 +47,7 @@ class Indexer:
                     "important": token in important_words
                 }
 
-    def tokenize(self, text):   # returns token list with applied stemming
+    def _tokenize(self, text):   # returns token list with applied stemming
         words = re.findall(r"[a-zA-Z0-9]+", text.lower())
 
         stemmed_tokens = []
@@ -59,7 +57,7 @@ class Indexer:
         
         return stemmed_tokens
 
-    def dump(self):   
+    def _dump_info(self):   
         # dumps inverted index to disk and save output JSON file
         with open(self.index_file, "w") as f:
             json.dump(self.inverted_index, f, indent=2)
@@ -91,11 +89,13 @@ class Indexer:
 
         for tag in soup.find_all(["title", "h1", "h2", "h3", "b", "strong"]):
             tag_text = tag.get_text(" ", strip=True)
-            for word in self.tokenize(tag_text):
+            for word in self._tokenize(tag_text):
                 important_words.add(word)
         
         text = soup.get_text(" ", strip=True)
-        return text, important_words
+        stemmed_tokens = self._tokenize(text)    # get stemmed tokens from file
+
+        return stemmed_tokens, important_words
 
 if __name__ == "__main__":
     dataset_path = "developer/DEV"
