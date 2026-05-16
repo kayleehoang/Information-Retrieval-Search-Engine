@@ -1,7 +1,7 @@
 from collections import defaultdict     # use for inverted indexes
 from bs4 import BeautifulSoup           # use to parse HTML
 from nltk.stem import PorterStemmer     # use for stemming
-from urllib.parse import urldefrag      # use to ignore fragments
+# from urllib.parse import urldefrag      # use to ignore fragments
 import re           # use to tokenize
 import os           # use to traverse directories and find files
 import json         # use to save index files and opening files
@@ -17,14 +17,12 @@ class Indexer:
         self.doc_id = 0
 
     def start(self):    # walks through dataset folder and processes each file
-        for root, dir, domain_file in os.walk(dataset_path):   # developer/DEV/domain_file
+        for root, directory, domain_file in os.walk(self.dataset_path):   # developer/DEV/domain_file
             for file in domain_file:
                 file_path = os.path.join(root, file)
                 self.process_file(file_path)
             
-        self.dump_doc_id()
-        self.dump_index()
-
+        self.dump()
 
     def process_file(self, file_path):  # handles one file
         with open(file_path, "r", encoding='utf-8') as f:
@@ -60,9 +58,14 @@ class Indexer:
         
         return stemmed_tokens
 
-    def dump_index(self):   # dumps inverted index to disk and save output JSON file
+    def dump(self):   
+        # dumps inverted index to disk and save output JSON file
+        with open("inverted_index.json", "w") as f:
+            json.dump(self.inverted_index, f, indent=2)
 
-    def dump_doc_id(self):  # dumps docIDs and their respective urls
+        # dumps docIDs and their respective urls
+        with open("doc_id_map.json", "w") as f:
+            json.dump(self.doc_id_map, f, indent=2)
 
     def _get_tf(self, tokens):  # returns dict of token term frequencies
         tf = {}
