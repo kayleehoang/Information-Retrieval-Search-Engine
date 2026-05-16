@@ -47,7 +47,7 @@ class Indexer:
             tf = self._get_tf(stemmed_tokens)        # dict of term frequencies
 
             for token, freq in tf.items():
-                self.inverted_index[token][self.doc_id] = {
+                self.partial_index[token][self.doc_id] = {
                     "tf": freq,
                     "important": token in important_words
                 }
@@ -67,6 +67,14 @@ class Indexer:
             stemmed_tokens.append(self.stemmer.stem(w))
         
         return stemmed_tokens
+
+    def _dump_partial_index(self):  # dumps partial index
+        file_name = f"partial_index_part{self.part_num}.json"
+
+        with open(file_name, "w") as f:
+            json.dump(self.partial_index, f, indent=2)
+        
+        self.part_num += 1
 
     def _dump_info(self):   
         # dumps inverted index to disk and save output JSON file
