@@ -27,8 +27,14 @@ class Indexer:
             for file in files:
                 file_path = os.path.join(root, file)
                 self._process_file(file_path)
-            
-        self._dump_info()
+
+        if self.partial_index:
+            self._dump_partial_index()
+
+            self._merge_indexes() 
+
+        with open(self.doc_id_map_file, "w") as f:
+            json.dump(self.doc_id_map, f, indent=2)
 
     def _process_file(self, file_path):  # handles one file
         with open(file_path, "r", encoding='utf-8') as f:
@@ -75,6 +81,9 @@ class Indexer:
             json.dump(self.partial_index, f, indent=2)
         
         self.part_num += 1
+    
+    def _merge_indexes(self):  # merges partial indexes into final index
+        self
 
     def _dump_info(self):   
         # dumps inverted index to disk and save output JSON file
