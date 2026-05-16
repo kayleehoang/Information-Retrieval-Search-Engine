@@ -30,11 +30,9 @@ class Indexer:
 
         if self.partial_index:
             self._dump_partial_index()
+            self.partial_index.clear()
 
-            self._merge_indexes() 
-
-        with open(self.doc_id_map_file, "w") as f:
-            json.dump(self.doc_id_map, f, indent=2)
+        self._merge_indexes() 
 
     def _process_file(self, file_path):  # handles one file
         try:
