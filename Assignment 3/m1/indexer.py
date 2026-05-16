@@ -1,7 +1,7 @@
 from collections import defaultdict     # use for inverted indexes
 from bs4 import BeautifulSoup           # use to parse HTML
 from nltk.stem import PorterStemmer     # use for stemming
-# from urllib.parse import urldefrag      # use to ignore fragments
+from urllib.parse import urldefrag      # use to ignore fragments
 import re           # use to tokenize
 import os           # use to traverse directories and find files
 import json         # use to save index files and opening files
@@ -38,7 +38,7 @@ class Indexer:
         try:
             with open(file_path, "r", encoding='utf-8', errors='ignore') as f:
                 file = json.load(f)
-            url = file["url"]
+            url, _ = urldefrag(file["url"])  # ignore URL fragments
             content = file["content"]
         except Exception:
             return
