@@ -22,6 +22,8 @@ class Indexer:
         self.processed_docs = 0
         self.part_num = 0
 
+        self.seen_urls = set()  # for duplicate url prevention
+
     def start(self):    # walks through dataset folder and processes each file
         for root, dirs, files in os.walk(self.dataset_path):   # developer/DEV/domain_file
             for file in files:
@@ -42,6 +44,11 @@ class Indexer:
             content = file["content"]
         except Exception:
             return
+        
+        if url in self.seen_urls: 
+            return
+        
+        self.seen_urls.add(url);
 
         self.doc_id += 1
         self.doc_id_map[self.doc_id] = url
