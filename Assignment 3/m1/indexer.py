@@ -121,11 +121,11 @@ class Indexer:
     def _dump_info(self):   
         # dumps inverted index to disk and save output JSON file
         with open(self.index_file, "w") as f:
-            json.dump(self.inverted_index, f, indent=2)
+            json.dump(self.inverted_index, f)
 
         # dumps docIDs and their respective urls
         with open(self.doc_id_map_file, "w") as f:
-            json.dump(self.doc_id_map, f, indent=2)
+            json.dump(self.doc_id_map, f)
 
     def _get_tf(self, tokens):  # returns dict of token term frequencies
         tf = {}
