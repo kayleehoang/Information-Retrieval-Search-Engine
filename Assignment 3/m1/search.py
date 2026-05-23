@@ -1,0 +1,93 @@
+import json
+import math
+import re
+from nltk.stem import PorterStemmer
+ 
+# --- Load index files ---
+print("Loading index...")
+with open("inverted_index.json", "r") as f:
+    inverted_index = json.load(f)
+ 
+with open("doc_id_map.json", "r") as f:
+    doc_id_map = json.load(f)
+ 
+total_docs = len(doc_id_map)
+stemmer = PorterStemmer()
+print(f"Index loaded. {total_docs} documents indexed.\n")
+ 
+ 
+def tokenize_and_stem(query):
+    words = re.findall(r"[a-zA-Z0-9]+", query.lower())
+    return [stemmer.stem(w) for w in words]
+ 
+ 
+def search(query, top_n=5):
+    stems = tokenize_and_stem(query)
+ 
+    if not stems:
+        print("No valid query terms.")
+        return
+ 
+    # --- Boolean AND: find docs that contain ALL query terms ---
+    # Start with the posting list of the first term, then intersect
+    candidate_sets = []
+    for term in stems:
+        if term not in inverted_index:
+            print(f"No results — term '{term}' not found in index.")
+            return
+        candidate_sets.append(set(inverted_index[term].keys()))
+ 
+    # Intersect all candidate sets (all keys are strings in JSON)
+    common_doc_ids = candidate_sets[0]
+    for s in candidate_sets[1:]:
+        common_doc_ids = common_doc_ids & s
+ 
+    if not common_doc_ids:
+        print("No documents matched all query terms.")
+        return
+ 
+    # --- tf-idf scoring ---
+    scores = {}
+    for doc_id_str in common_doc_ids:
+        score = 0.0
+        for term in stems:
+            postings = inverted_index[term]
+            if doc_id_str not in postings:
+                continue
+ 
+            tf = postings[doc_id_str]["tf"]
+            important = postings[doc_id_str].get("important", False)
+            df = len(postings)  # number of docs containing this term
+ 
+            # tf-idf formula
+            tf_score = 1 + math.log(tf) if tf > 0 else 0
+            idf_score = math.log(total_docs / df) if df > 0 else 0
+            term_score = tf_score * idf_score
+ 
+            # boost score for important words (title, h1-h3, bold)
+            if important:
+                term_score *= 2.0
+ 
+            score += term_score
+ 
+        scores[doc_id_str] = score
+ 
+    # --- Rank and display top N results ---
+    ranked = sorted(scores.items(), key=lambda x: x[1], reverse=True)[:top_n]
+ 
+    print(f"\nTop {top_n} results for '{query}':")
+    for i, (doc_id_str, score) in enumerate(ranked, 1):
+        url = doc_id_map.get(doc_id_str, "Unknown URL")
+        print(f"  {i}. {url}  (score: {score:.4f})")
+    print()
+ 
+ 
+# --- Console prompt loop ---
+if __name__ == "__main__":
+    print("Search Engine — type your query and press Enter. Type 'quit' to exit.\n")
+    while True:
+        query = input("Query: ").strip()
+        if query.lower() in ("quit", "exit", "q"):
+            break
+        if query:
+            search(query)
