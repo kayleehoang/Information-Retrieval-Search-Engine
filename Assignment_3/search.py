@@ -5,8 +5,8 @@ from nltk.stem import PorterStemmer
  
 # --- Load index files ---
 print("Loading index...")
-with open("inverted_index.json", "r") as f:
-    inverted_index = json.load(f)
+with open("lexicon.json", "r") as f:
+    lexicon = json.load(f)
  
 with open("doc_id_map.json", "r") as f:
     doc_id_map = json.load(f)
@@ -15,13 +15,22 @@ total_docs = len(doc_id_map)
 stemmer = PorterStemmer()
 print(f"Index loaded. {total_docs} documents indexed.\n")
  
- 
 def tokenize_and_stem(query):
     words = re.findall(r"[a-zA-Z0-9]+", query.lower())
     return [stemmer.stem(w) for w in words]
+
+def get_postings_list(term, index_file):
+    # seeks to term's byte offset in the index file and returns its postings list
+    if term not in lexicon:
+        return None
+    offset = lexicon[term]
+    with open(index_file, 'r', encoding='utf-8') as f:
+        f.seek(offset)
+        line = f.readline()
+    data = json.loads(line)
+    return data[term]   # dict: {doc_id: {tf, important}}
  
- 
-def search(query, top_n=5):
+def search(query, index_file="inverted_index.json", top_n=5):
     stems = tokenize_and_stem(query)
  
     if not stems:
