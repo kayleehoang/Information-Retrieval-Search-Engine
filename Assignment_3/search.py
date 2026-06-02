@@ -1,6 +1,7 @@
 import json
 import math
 import re
+import time
 from nltk.stem import PorterStemmer
  
 # --- Load index files ---
@@ -27,29 +28,37 @@ def get_postings_list(term, index_file):
     with open(index_file, 'r', encoding='utf-8') as f:
         f.seek(offset)
         line = f.readline()
-    data = json.loads(line)
-    return data[term]   # dict: {doc_id: {tf, important}}
+        data = json.loads(line)
+        return data[term]   # dict: {doc_id: {tf, important}}
  
 def search(query, index_file="inverted_index.json", top_n=5):
+    start_time = time.time()
+
     stems = tokenize_and_stem(query)
  
     if not stems:
         print("No valid query terms.")
         return
  
-    # --- Boolean AND: find docs that contain ALL query terms ---
-    # Start with the posting list of the first term, then intersect
-    candidate_sets = []
+    # get postings for each term from disk
+    candidate_sets = {}
     for term in stems:
-        if term not in inverted_index:
+        postings = get_postings_list(term, index_file)
+        if postings is None:
             print(f"No results — term '{term}' not found in index.")
             return
-        candidate_sets.append(set(inverted_index[term].keys()))
- 
+        candidate_sets[term] = postings
+    
+    # --- Boolean AND: find docs that contain ALL query terms ---
+    # Start with the posting list of the first term
     # Intersect all candidate sets (all keys are strings in JSON)
-    common_doc_ids = candidate_sets[0]
-    for s in candidate_sets[1:]:
-        common_doc_ids = common_doc_ids & s
+    common_doc_ids = None
+    for term, postings in candidate_sets.items():
+        doc_ids = set(postings.keys())
+        if common_doc_ids is None:
+            common_doc_ids = doc_ids
+        else:
+            common_doc_ids = common_doc_ids & doc_ids
  
     if not common_doc_ids:
         print("No documents matched all query terms.")
@@ -59,8 +68,7 @@ def search(query, index_file="inverted_index.json", top_n=5):
     scores = {}
     for doc_id_str in common_doc_ids:
         score = 0.0
-        for term in stems:
-            postings = inverted_index[term]
+        for term, postings in candidate_sets.items():
             if doc_id_str not in postings:
                 continue
  
@@ -88,8 +96,11 @@ def search(query, index_file="inverted_index.json", top_n=5):
     for i, (doc_id_str, score) in enumerate(ranked, 1):
         url = doc_id_map.get(doc_id_str, "Unknown URL")
         print(f"  {i}. {url}  (score: {score:.4f})")
+    
+    elapsed = (time.time() - start_time) * 1000
+    print(f"\nSearch completed in {elapsed:.2f} ms")
+
     print()
- 
  
 # --- Console prompt loop ---
 if __name__ == "__main__":
