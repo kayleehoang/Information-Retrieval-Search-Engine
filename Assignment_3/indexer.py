@@ -13,7 +13,6 @@ class Indexer:
         self.doc_id_map_file = doc_id_map_file
 
         self.stemmer = PorterStemmer()
-        self.inverted_index = defaultdict(dict)
         self.doc_id_map = {}                     # maps doc_id to URL
         self.doc_id = 0
 
@@ -91,29 +90,33 @@ class Indexer:
         # find partial index files in current directory
         part_files = []
         for filename in os.listdir('.'):
-            if not filename.startswith('partial_index_part'):
-                continue
-
-            if not filename.endswith('.json'):
-                continue
-
-            part_files.append(filename)
-
+            if filename.startswith('partial_index_part') and filename.endswith('.json'):
+                part_files.append(filename)
         part_files.sort()
 
+        merged_index = defaultdict(dict)
         for filename in part_files:
             with open(filename, 'r', encoding='utf-8') as f:
                 part = json.load(f)
 
             for term, postings in part.items():
-                # ensure term entry exists
-                if term not in self.inverted_index:
-                    self.inverted_index[term] = {}
-
                 # convert doc_id back to int
                 for doc_id_str, meta in postings.items():
                     doc_id = int(doc_id_str)
-                    self.inverted_index[term][doc_id] = meta
+                    merged_index[term][doc_id] = meta
+        
+        # writes one term per line, byte offsets
+        lexicon = {}
+        with open(self.index_file, 'w', encoding='utf-8') as f:
+            for term in sorted(merged_index.keys()):
+                lexicon[term] = f.tell()
+                f.write(json.dumps({term: merged_index[term]}) + '\n')
+        
+        # save lexicon and doc_idmpa
+        with open("lexicon.json", "w", encoding='utf-8') as f:
+            json.dump(lexicon, f, indent=2)
+        with open(self.doc_id_map_file, "w", encoding='utf-8') as f:
+            json.dump(self.doc_id_map, f, indent=2)
 
         # remove partial files after merge
         for filename in part_files:
@@ -121,18 +124,6 @@ class Indexer:
                 os.remove(filename)
             except OSError:
                 pass
- 
-        # write final inverted index and doc_id map
-        self._dump_info()
-
-    def _dump_info(self):   
-        # dumps inverted index to disk and save output JSON file
-        with open(self.index_file, "w") as f:
-            json.dump(self.inverted_index, f)
-
-        # dumps docIDs and their respective urls
-        with open(self.doc_id_map_file, "w") as f:
-            json.dump(self.doc_id_map, f)
 
     def _get_tf(self, tokens):  # returns dict of token term frequencies
         tf = {}
