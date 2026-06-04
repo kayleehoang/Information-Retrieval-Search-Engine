@@ -2,6 +2,7 @@ from collections import defaultdict     # use for inverted indexes
 from bs4 import BeautifulSoup           # use to parse HTML
 from nltk.stem import PorterStemmer     # use for stemming
 from urllib.parse import urldefrag      # use to ignore fragments
+import heapq        # use for k-way merge
 import re           # use to tokenize
 import os           # use to traverse directories and find files
 import json         # use to save index files and opening files
@@ -78,50 +79,75 @@ class Indexer:
         
         return stemmed_tokens
 
-    def _dump_partial_index(self):  # dumps partial index
-        file_name = f"partial_index_part{self.part_num}.json"
+    def _dump_partial_index(self):  # dumps partial index sorted by term, one line per term
+        file_name = f"partial_index_part{self.part_num}.jsonl"
 
-        with open(file_name, "w") as f:
-            json.dump(self.partial_index, f, indent=2)
-        
+        with open(file_name, "w", encoding="utf-8") as f:
+            for term in sorted(self.partial_index.keys()):
+                f.write(json.dumps({term: self.partial_index[term]}) + "\n")
+
         self.part_num += 1
     
-    def _merge_indexes(self): 
-        # find partial index files in current directory
-        part_files = []
-        for filename in os.listdir('.'):
-            if filename.startswith('partial_index_part') and filename.endswith('.json'):
-                part_files.append(filename)
-        part_files.sort()
+    def _merge_indexes(self):
+        part_files = sorted(
+            fn for fn in os.listdir(".")
+            if fn.startswith("partial_index_part") and fn.endswith(".jsonl")
+        )
 
-        merged_index = defaultdict(dict)
-        for filename in part_files:
-            with open(filename, 'r', encoding='utf-8') as f:
-                part = json.load(f)
+        # Open all partial files; each is already sorted by term.
+        file_handles = [open(fn, "r", encoding="utf-8") for fn in part_files]
 
-            for term, postings in part.items():
-                # convert doc_id back to int
-                for doc_id_str, meta in postings.items():
-                    doc_id = int(doc_id_str)
-                    merged_index[term][doc_id] = meta
-        
-        # writes one term per line, byte offsets
+        # current[i] = (term, postings_dict) for the line most recently read from file i.
+        current = {}
+        heap = []  # (term, file_index) — file_index breaks ties so dicts are never compared
+        for i, fh in enumerate(file_handles):
+            line = fh.readline()
+            if line.strip():
+                data = json.loads(line)
+                term = next(iter(data))
+                current[i] = (term, data[term])
+                heapq.heappush(heap, (term, i))
+
         lexicon = {}
-        with open(self.index_file, 'w', encoding='utf-8') as f:
-            for term in sorted(merged_index.keys()):
-                lexicon[term] = f.tell()
-                f.write(json.dumps({term: merged_index[term]}) + '\n')
-        
-        # save lexicon and doc_idmpa
-        with open("lexicon.json", "w", encoding='utf-8') as f:
+        with open(self.index_file, "w", encoding="utf-8") as out:
+            while heap:
+                min_term, idx = heapq.heappop(heap)
+                merged_postings = dict(current[idx][1])
+
+                # Advance the file we just consumed.
+                line = file_handles[idx].readline()
+                if line.strip():
+                    data = json.loads(line)
+                    next_term = next(iter(data))
+                    current[idx] = (next_term, data[next_term])
+                    heapq.heappush(heap, (next_term, idx))
+
+                # Merge every other file that has the same term.
+                while heap and heap[0][0] == min_term:
+                    _, idx2 = heapq.heappop(heap)
+                    merged_postings.update(current[idx2][1])
+
+                    line = file_handles[idx2].readline()
+                    if line.strip():
+                        data = json.loads(line)
+                        next_term = next(iter(data))
+                        current[idx2] = (next_term, data[next_term])
+                        heapq.heappush(heap, (next_term, idx2))
+
+                lexicon[min_term] = out.tell()
+                out.write(json.dumps({min_term: merged_postings}) + "\n")
+
+        for fh in file_handles:
+            fh.close()
+
+        with open("lexicon.json", "w", encoding="utf-8") as f:
             json.dump(lexicon, f, indent=2)
-        with open(self.doc_id_map_file, "w", encoding='utf-8') as f:
+        with open(self.doc_id_map_file, "w", encoding="utf-8") as f:
             json.dump(self.doc_id_map, f, indent=2)
 
-        # remove partial files after merge
-        for filename in part_files:
+        for fn in part_files:
             try:
-                os.remove(filename)
+                os.remove(fn)
             except OSError:
                 pass
 
@@ -157,7 +183,7 @@ class Indexer:
         return stemmed_tokens, important_words
 
 if __name__ == "__main__":
-    dataset_path = "developer/DEV"
+    dataset_path = "../DEV"
     index_file = "inverted_index.json"
     doc_id_map_file = "doc_id_map.json"
 
