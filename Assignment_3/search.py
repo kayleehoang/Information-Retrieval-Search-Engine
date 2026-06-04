@@ -31,7 +31,14 @@ def get_postings_list(term, index_file):
         line = f.readline()
         data = json.loads(line)
         return data[term]   # dict: {doc_id: {tf, important}}
+    
+SKIP_EXTENSIONS = {'.txt', '.sql', '.ff', '.csv', '.zip'}
 
+def is_valid_url(url):
+    for ext in SKIP_EXTENSIONS:
+        if url.lower().endswith(ext):
+            return False
+    return True
 
 def get_prefix(url):
     parsed = urlparse(url)
@@ -114,6 +121,11 @@ def search(query, index_file="inverted_index.json", top_n=5):
 
     for doc_id_str, score in ranked_all:
         url = doc_id_map.get(doc_id_str, "Unknown URL")
+        # Note: Many bad queries were flooded with raw unmeaningful data files like .txt, .sql, and.ff.
+        #       Thus, we filtered such pages out of the results to improve quality in ranking.
+        #       (Bad queries included "cs 121", "data structures," "python programming," "web crawling," and "fall 2020")
+        if not is_valid_url(url):
+            continue
         prefix = get_prefix(url)
 
         if prefix not in seen_prefixes:
