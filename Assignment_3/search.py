@@ -3,6 +3,7 @@ import math
 import re
 import time
 from nltk.stem import PorterStemmer
+from urllib.parse import urlparse
  
 # --- Load index files ---
 print("Loading index...")
@@ -30,7 +31,18 @@ def get_postings_list(term, index_file):
         line = f.readline()
         data = json.loads(line)
         return data[term]   # dict: {doc_id: {tf, important}}
- 
+
+
+def get_prefix(url):
+    parsed = urlparse(url)
+    parts = [p for p in parsed.path.split("/") if p]
+    prefix = parsed.netloc
+
+    if parts:
+        prefix += "/" + parts[0]
+
+    return prefix
+
 def search(query, index_file="inverted_index.json", top_n=5):
     start_time = time.time()
 
@@ -90,8 +102,27 @@ def search(query, index_file="inverted_index.json", top_n=5):
         scores[doc_id_str] = score
  
     # --- Rank and display top N results ---
-    ranked = sorted(scores.items(), key=lambda x: x[1], reverse=True)[:top_n]
- 
+    # Note: Many bad queries had several near-identical pages flooding in their top 5.
+    #       Thus, we implemented a prefix-based deduplication to help ensure diversity and boost
+    #       quality results. 
+    #       (Bad queries included "course requirements," "office hours," "ics help desk," and "bren hall")
+    ranked_all = sorted(scores.items(), key=lambda x: x[1], reverse=True)
+
+    seen_prefixes = set()
+
+    ranked = []
+
+    for doc_id_str, score in ranked_all:
+        url = doc_id_map.get(doc_id_str, "Unknown URL")
+        prefix = get_prefix(url)
+
+        if prefix not in seen_prefixes:
+            seen_prefixes.add(prefix)
+            ranked.append((doc_id_str, score))
+
+        if len(ranked) == top_n:
+            break
+
     print(f"\nTop {top_n} results for '{query}':")
     for i, (doc_id_str, score) in enumerate(ranked, 1):
         url = doc_id_map.get(doc_id_str, "Unknown URL")
