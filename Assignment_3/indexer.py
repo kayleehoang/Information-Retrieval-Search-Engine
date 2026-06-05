@@ -24,7 +24,7 @@ class Indexer:
 
         self.seen_urls = set()  # for duplicate url prevention
 
-    def start(self):    # walks through dataset folder and processes each file
+    def start(self):    # walks through dataset folder and processes each file to build partial indexes
         for root, dirs, files in os.walk(self.dataset_path):   # developer/DEV/domain_file
             for file in files:
                 file_path = os.path.join(root, file)
@@ -36,6 +36,9 @@ class Indexer:
 
         self._merge_indexes() 
 
+    # ---------URL De-Duplication---------:
+    # Ignores fragments and checking seen_urls to ensure we don't
+    # index the same content multiple times, reducing index size
     def _process_file(self, file_path):  # handles one file
         try:
             with open(file_path, "r", encoding='utf-8', errors='ignore') as f:
@@ -122,7 +125,9 @@ class Indexer:
                     current[idx] = (next_term, data[next_term])
                     heapq.heappush(heap, (next_term, idx))
 
-                # Merge every other file that has the same term.
+                # ----K-Way merge using heapq----:
+                # Doesn't load the whole index. Keeps one line from each partial file in memory
+                # Uses min-heap of the next terms form each partial index file
                 while heap and heap[0][0] == min_term:
                     _, idx2 = heapq.heappop(heap)
                     merged_postings.update(current[idx2][1])
@@ -162,6 +167,9 @@ class Indexer:
         
         return tf
 
+    # --- HTML content parsing and important word extraction ---:
+    # Uses BeautifulSoup to strip noise (script, style tags)
+    # and extract important words in titles and headers to boost their scores later
     def _extract_text(self, html_content):   # extracts text from HTML content
         soup = BeautifulSoup(html_content, "lxml")
 
@@ -183,7 +191,7 @@ class Indexer:
         return stemmed_tokens, important_words
 
 if __name__ == "__main__":
-    dataset_path = "../DEV"
+    dataset_path = "developer/DEV"
     index_file = "inverted_index.json"
     doc_id_map_file = "doc_id_map.json"
 

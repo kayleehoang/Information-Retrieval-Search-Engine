@@ -21,6 +21,9 @@ def tokenize_and_stem(query):
     words = re.findall(r"[a-zA-Z0-9]+", query.lower())
     return [stemmer.stem(w) for w in words]
 
+# --------- Disk-Based Lookup ---------:
+# Instead of loading entire index -> Use lexicon file to
+# jump (seek) directly to the specific byte offset of the term
 def get_postings_list(term, index_file):
     # seeks to term's byte offset in the index file and returns its postings list
     if term not in lexicon:
@@ -83,7 +86,9 @@ def search(query, index_file="inverted_index.json", top_n=5):
         print("No documents matched all query terms.")
         return
  
-    # --- tf-idf scoring ---
+    # --------- tf-idf scoring ---------:
+    # Boosts the score if the term was found in an "important"
+    # tag (h1, title, bold), to weight headers more heavily
     scores = {}
     for doc_id_str in common_doc_ids:
         score = 0.0
